@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Fridge</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#3F4E3A">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Smart Fridge">
+<style>
+  body { margin: 0; padding: 20px 0; background: #ECE5D6; }
+  #sf-app {
+    --forest: #3F4E3A;
+    --forest-dark: #313E2C;
+    --terracotta: #B5633C;
+    --terracotta-light: #E8C4B0;
+    --brown: #6B4A31;
+    --sage: #8A9A6B;
+    --sage-light: #D3DCBB;
+    --cream: #F6F0E4;
+    --cream-dark: #EDE3D0;
+    --ochre: #D9A441;
+    --ochre-light: #F0DCA8;
+    --rust: #C4704F;
+    font-family: Georgia, 'Times New Roman', serif;
+    color: var(--brown);
+    background: var(--cream);
+    max-width: 420px;
+    margin: 0 auto;
+    border-radius: 40px;
+    overflow: hidden;
+    box-shadow: 0 8px 30px rgba(63,78,58,0.28), 0 0 0 8px #1c1c1c, 0 0 0 9px #3a3a3a;
+    height: 820px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  #sf-app * { box-sizing: border-box; }
+  #sf-app .sf-body-font { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+
+  /* ---------- Status bar / mini header ---------- */
+  #sf-app .sf-statusbar {
+    flex-shrink: 0;
+    background: var(--forest);
+    color: var(--cream);
+    padding: 16px 20px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #sf-app .sf-screen-title { font-size: 18px; font-weight: bold; letter-spacing: 0.2px; }
+  #sf-app .sf-screen-tag { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 10px; opacity: 0.7; letter-spacing: 1.5px; text-transform: uppercase; }
+
+  /* ---------- Main content (scrollable) ---------- */
+  #sf-app .sf-main { padding: 20px 18px 24px; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #sf-app .sf-section-title { font-size: 18px; font-weight: bold; color: var(--forest); margin: 0 0 4px; }
+  #sf-app .sf-section-sub { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12.5px; color: var(--brown); opacity: 0.8; margin: 0 0 16px; line-height: 1.5; }
+
+  /* ---------- Bottom navigation ---------- */
+  #sf-app .sf-bottomnav {
+    flex-shrink: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    background: #fff;
+    border-top: 1px solid var(--cream-dark);
+    padding: 8px 6px calc(env(safe-area-inset-bottom, 10px) + 6px);
+    z-index: 5;
+  }
+  #sf-app .sf-navbtn {
+    font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    background: none; border: none; cursor: pointer; padding: 6px 4px;
+    color: var(--brown); opacity: 0.55; font-size: 10px; font-weight: 700;
+    flex: 1;
+    transition: opacity 0.15s, color 0.15s;
+  }
+  #sf-app .sf-navbtn svg { width: 22px; height: 22px; }
+  #sf-app .sf-navbtn.active { opacity: 1; color: var(--forest); }
+  #sf-app .sf-navbtn.center {
+    position: relative;
+    margin-top: -30px;
+    flex: 0 0 62px;
+  }
+  #sf-app .sf-navbtn.center .sf-fab {
+    width: 62px; height: 62px; border-radius: 50%;
+    background: var(--forest);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 14px rgba(63,78,58,0.45);
+    border: 4px solid #fff;
+    transition: transform 0.15s, background 0.15s;
+  }
+  #sf-app .sf-navbtn.center.active .sf-fab { background: var(--terracotta); transform: scale(1.06); }
+  #sf-app .sf-navbtn.center .sf-fab svg { width: 30px; height: 30px; }
+  #sf-app .sf-navbtn.center span { opacity: 1; color: var(--forest); margin-top: 1px; }
+  #sf-app .sf-navbtn.center.active span { color: var(--terracotta); }
+
+  /* ---------- Cards / tables ---------- */
+  #sf-app .sf-card {
+    background: #fff;
+    border: 1px solid var(--cream-dark);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+  #sf-app table { width: 100%; border-collapse: collapse; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13.5px; }
+  #sf-app th {
+    text-align: left; background: var(--forest); color: var(--cream);
+    padding: 9px 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  #sf-app th:first-child { border-radius: 8px 0 0 0; }
+  #sf-app th:last-child { border-radius: 0 8px 0 0; }
+  #sf-app td { padding: 9px 10px; border-bottom: 1px solid var(--cream-dark); vertical-align: middle; }
+  #sf-app tr:last-child td { border-bottom: none; }
+
+  /* ---------- Horizontally scrollable Storage table ---------- */
+  #sf-app .sf-scroll-hint {
+    font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+    font-size: 11px; color: var(--terracotta); text-align: center; font-weight: 700;
+    letter-spacing: 0.3px; margin-bottom: 6px;
+  }
+  #sf-app .sf-table-wrap { padding: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #sf-app .sf-storage-table { min-width: 640px; white-space: nowrap; }
+  #sf-app .sf-storage-table th, #sf-app .sf-storage-table td { white-space: nowrap; }
+
+  /* ---------- Status badges ---------- */
+  #sf-app .sf-badge { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 11.5px; font-weight: 700; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  #sf-app .sf-badge.fresh { background: var(--sage-light); color: var(--forest-dark); }
+  #sf-app .sf-badge.soon { background: var(--ochre-light); color: #8a5d10; }
+  #sf-app .sf-badge.expired { background: var(--forest-dark); color: var(--cream); }
+  #sf-app .sf-badge.out { background: #ddd5c4; color: var(--brown); }
+  #sf-app .sf-badge.ready { background: var(--sage-light); color: var(--forest-dark); }
+  #sf-app .sf-badge.missing { background: var(--terracotta-light); color: #7a3a1c; }
+  #sf-app .sf-badge.low { background: var(--terracotta); color: #fff; }
+
+  /* ---------- Forms ---------- */
+  #sf-app .sf-form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  #sf-app input, #sf-app select, #sf-app textarea {
+    font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+    border: 1.5px solid var(--cream-dark);
+    background: var(--cream-dark);
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 13.5px;
+    color: var(--terracotta);
+    font-weight: 600;
+  }
+  #sf-app input:focus, #sf-app select:focus, #sf-app textarea:focus { outline: 2px solid var(--forest); outline-offset: 1px; }
+  #sf-app input::placeholder { color: #b7a68d; font-weight: 400; }
+  #sf-app .sf-btn {
+    font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--forest); color: var(--cream); border: none; border-radius: 7px;
+    padding: 9px 16px; font-size: 13.5px; font-weight: 700; cursor: pointer; transition: background 0.15s;
+  }
+  #sf-app .sf-btn:hover { background: var(--forest-dark); }
+  #sf-app .sf-btn.secondary { background: var(--cream-dark); color: var(--brown); }
+  #sf-app .sf-btn.secondary:hover { background: #e2d5bd; }
+  #sf-app .sf-btn.danger { background: transparent; color: var(--rust); padding: 4px 8px; font-size: 12px; }
+  #sf-app .sf-btn.danger:hover { text-decoration: underline; }
+  #sf-app .sf-btn.small { padding: 5px 10px; font-size: 12px; }
+
+  /* ---------- Empty state ---------- */
+  #sf-app .sf-empty {
+    text-align: center; padding: 34px 20px; color: var(--brown); opacity: 0.7;
+    font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13.5px;
+  }
+  #sf-app .sf-empty strong { display: block; color: var(--forest); font-family: Georgia, serif; font-size: 15px; margin-bottom: 4px; }
+
+  /* ---------- Meal planner: day picker + slot cards ---------- */
+  #sf-app .sf-day-picker { display: flex; gap: 5px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 2px; }
+  #sf-app .sf-day-btn {
+    font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+    flex: 1; min-width: 40px; background: #fff; border: 1.5px solid var(--cream-dark); border-radius: 10px;
+    padding: 8px 4px; cursor: pointer; color: var(--brown); font-weight: 700; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  #sf-app .sf-day-btn.active { background: var(--forest); border-color: var(--forest); color: var(--cream); }
+  #sf-app .sf-day-btn i { font-style: normal; font-size: 9px; background: var(--terracotta); color: #fff; border-radius: 8px; padding: 0 5px; }
+  #sf-app .sf-day-btn.active i { background: var(--cream); color: var(--forest); }
+  #sf-app .sf-slot-card { background: #fff; border: 1.5px solid var(--cream-dark); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  #sf-app .sf-slot-card.ready { border-color: var(--sage); background: #f4f7ee; }
+  #sf-app .sf-slot-card.missing { border-color: var(--terracotta); background: #fbf1ec; }
+  #sf-app .sf-slot-name { font-weight: 700; color: var(--forest); font-size: 13px; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  #sf-app .sf-slot-card select { width: 100%; }
+  #sf-app .sf-slot-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  #sf-app .sf-plan-status { font-size: 12px; font-weight: 700; }
+  #sf-app .sf-plan-status.ready { color: var(--forest); }
+  #sf-app .sf-plan-status.missing { color: var(--terracotta); }
+  #sf-app .sf-cooked-toggle { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+
+  /* ---------- Recipe cards ---------- */
+  #sf-app .sf-recipe-card { background: #fff; border: 1px solid var(--cream-dark); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  #sf-app .sf-recipe-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  #sf-app .sf-recipe-name { font-size: 16px; font-weight: bold; color: var(--forest); }
+  #sf-app .sf-recipe-meta { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 11.5px; color: var(--brown); opacity: 0.75; margin-top: 2px; }
+  #sf-app .sf-ingredient-list { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12.5px; margin: 10px 0 0; color: var(--brown); }
+  #sf-app .sf-ingredient-list span.missing-ing { color: var(--terracotta); font-weight: 700; }
+
+  #sf-app .sf-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 10px; flex-wrap: wrap; }
+  #sf-app .sf-note {
+    font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; color: var(--brown);
+    background: var(--sage-light); border-radius: 8px; padding: 8px 12px; margin-top: 10px; opacity: 0.9;
+  }
+  #sf-app .sf-shop-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--cream-dark); font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; }
+
+  /* ---------- Shopping list cards (mobile-friendly, no wide table) ---------- */
+  #sf-app .sf-shopcard { background: #fff; border: 1px solid var(--cream-dark); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  #sf-app .sf-shopcard.bought { opacity: 0.55; }
+  #sf-app .sf-shopcard-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  #sf-app .sf-shopcard-name { font-weight: 700; color: var(--forest); font-size: 14px; }
+  #sf-app .sf-shopcard-meta { font-size: 11.5px; color: var(--brown); opacity: 0.75; margin-top: 1px; }
+  #sf-app .sf-shopcard-bottom { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; font-size: 12.5px; }
+  #sf-app .sf-shopcard-bottom label { display: flex; align-items: center; gap: 5px; color: var(--brown); }
+  #sf-app .sf-shopcard-bottom input.shop-price-edit { width: 64px; padding: 5px 7px; }
+  #sf-app .sf-shopcard-total { font-weight: 700; color: var(--forest); margin-left: auto; }
+  #sf-app .sf-shopcard-bought { margin-left: 0; }
+  #sf-app .sf-form-error {
+    font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+    color: #fff; background: var(--rust); border-radius: 8px; padding: 8px 12px;
+    font-size: 12.5px; font-weight: 600; margin-top: 4px;
+  }
+
+  /* ---------- "What's missing" cards with buy-quantity input ---------- */
+  #sf-app .sf-needcard { background: #fff; border: 1px solid var(--terracotta-light); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  #sf-app .sf-needcard-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  #sf-app .sf-needcard-top strong { color: var(--forest); font-size: 14px; }
+  #sf-app .sf-needcard-ref { font-size: 11.5px; color: var(--terracotta); font-weight: 700; white-space: nowrap; }
+  #sf-app .sf-needcard-meta { font-size: 11.5px; color: var(--brown); opacity: 0.75; margin-top: 2px; }
+  #sf-app .sf-needcard-bottom { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  #sf-app .sf-needcard-bottom label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--brown); }
+  #sf-app .sf-needcard-bottom input.bought-qty-input { width: 64px; padding: 5px 7px; }
+  #sf-app .sf-shop-item:last-child { border-bottom: none; }
+  #sf-app .sf-progress-bar { background: var(--cream-dark); border-radius: 6px; height: 10px; overflow: hidden; margin-top: 4px; }
+  #sf-app .sf-progress-fill { height: 100%; background: var(--forest); border-radius: 6px; }
+  #sf-app .sf-progress-fill.over { background: var(--rust); }
+</style>
+</head>
+<body>
+
+<div id="sf-app">
+  <div class="sf-statusbar">
+    <div>
+      <div class="sf-screen-title" id="sf-screen-title">Storage</div>
+      <div class="sf-screen-tag">Smart Fridge</div>
+    </div>
+  </div>
+  <div id="sf-global-error" style="display:none; background:#C4704F; color:#fff; font-family:-apple-system,sans-serif; font-size:12px; padding:10px 14px; word-break:break-word;"></div>
+  <div class="sf-main" id="sf-main"></div>
+  <div class="sf-bottomnav" id="sf-bottomnav"></div>
+</div>
+
+<script>
+(function () {
+  function showGlobalError(msg) {
+    const box = document.getElementById("sf-global-error");
+    if (!box) { console.error(msg); return; }
+    box.textContent = "⚠️ " + msg;
+    box.style.display = "block";
+  }
+  window.addEventListener("error", e => showGlobalError("Script error: " + e.message));
+  window.addEventListener("unhandledrejection", e => showGlobalError("Error: " + (e.reason && e.reason.message ? e.reason.message : e.reason)));
+  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const SLOTS = ["Breakfast", "Lunch", "Dinner", "Snack"];
+  const CATEGORIES = ["Dairy", "Produce", "Meat & Seafood", "Grains & Bread", "Condiments & Spices", "Frozen", "Beverages", "Pantry Staples", "Other"];
+  const LOCATIONS = ["Fridge", "Freezer", "Pantry"];
+  const UNITS = ["pcs", "g", "kg", "ml", "l", "cups", "tbsp", "tsp", "oz", "lb"];
+  const DEFAULT_BUDGET = { "Dairy": 40, "Produce": 50, "Meat & Seafood": 60, "Grains & Bread": 20, "Condiments & Spices": 15, "Frozen": 20, "Beverages": 15, "Pantry Staples": 25, "Other": 10 };
+
+  const DEFAULT_RECIPES = [
+    { name: "Scrambled Eggs & Toast", mealType: "Breakfast", servings: 1, custom: false, ingredients: [{ name: "Eggs", qty: 2, unit: "pcs" }, { name: "Butter", qty: 10, unit: "g" }, { name: "Bread", qty: 2, unit: "pcs" }, { name: "Salt", qty: 1, unit: "g" }], instructions: "Whisk eggs, season, cook low & slow in butter. Toast the bread." },
+    { name: "Overnight Oats", mealType: "Breakfast", servings: 1, custom: false, ingredients: [{ name: "Oats", qty: 50, unit: "g" }, { name: "Milk", qty: 0.2, unit: "l" }, { name: "Yogurt", qty: 50, unit: "g" }], instructions: "Mix everything, refrigerate overnight." },
+    { name: "Pancakes", mealType: "Breakfast", servings: 2, custom: false, ingredients: [{ name: "Flour", qty: 150, unit: "g" }, { name: "Eggs", qty: 2, unit: "pcs" }, { name: "Milk", qty: 0.25, unit: "l" }, { name: "Sugar", qty: 20, unit: "g" }], instructions: "Whisk into a batter, cook on a hot griddle until bubbles form." },
+    { name: "Avocado Toast", mealType: "Breakfast", servings: 1, custom: false, ingredients: [{ name: "Bread", qty: 2, unit: "pcs" }, { name: "Lemon", qty: 0.5, unit: "pcs" }, { name: "Salt", qty: 1, unit: "g" }], instructions: "Toast bread, top with mashed avocado, lemon & salt." },
+    { name: "Greek Yogurt Bowl", mealType: "Breakfast", servings: 1, custom: false, ingredients: [{ name: "Yogurt", qty: 150, unit: "g" }], instructions: "Serve chilled, add toppings of choice." },
+    { name: "Grilled Cheese Sandwich", mealType: "Lunch", servings: 1, custom: false, ingredients: [{ name: "Bread", qty: 2, unit: "pcs" }, { name: "Cheddar Cheese", qty: 60, unit: "g" }, { name: "Butter", qty: 10, unit: "g" }], instructions: "Butter bread, fill with cheese, grill both sides until golden." },
+    { name: "Chicken Salad", mealType: "Lunch", servings: 2, custom: false, ingredients: [{ name: "Chicken Breast", qty: 250, unit: "g" }, { name: "Spinach", qty: 100, unit: "g" }, { name: "Tomatoes", qty: 2, unit: "pcs" }, { name: "Olive Oil", qty: 15, unit: "ml" }, { name: "Lemon", qty: 0.5, unit: "pcs" }], instructions: "Grill chicken, slice, toss with greens, oil & lemon." },
+    { name: "Tomato Soup", mealType: "Lunch", servings: 2, custom: false, ingredients: [{ name: "Tomatoes", qty: 6, unit: "pcs" }, { name: "Onions", qty: 1, unit: "pcs" }, { name: "Garlic", qty: 2, unit: "pcs" }, { name: "Olive Oil", qty: 15, unit: "ml" }], instructions: "Sauté onion & garlic, add tomatoes, simmer, blend smooth." },
+    { name: "Veggie Stir Fry", mealType: "Lunch", servings: 2, custom: false, ingredients: [{ name: "Bell Peppers", qty: 2, unit: "pcs" }, { name: "Carrots", qty: 2, unit: "pcs" }, { name: "Onions", qty: 1, unit: "pcs" }, { name: "Soy Sauce", qty: 20, unit: "ml" }, { name: "Garlic", qty: 2, unit: "pcs" }], instructions: "Stir fry veg on high heat, add garlic & soy sauce at the end." },
+    { name: "Pasta Aglio e Olio", mealType: "Dinner", servings: 2, custom: false, ingredients: [{ name: "Pasta", qty: 200, unit: "g" }, { name: "Garlic", qty: 4, unit: "pcs" }, { name: "Olive Oil", qty: 30, unit: "ml" }, { name: "Black Pepper", qty: 2, unit: "g" }], instructions: "Cook pasta, toss with garlic gently fried in olive oil." },
+    { name: "Baked Salmon & Potatoes", mealType: "Dinner", servings: 2, custom: false, ingredients: [{ name: "Salmon Fillet", qty: 400, unit: "g" }, { name: "Potatoes", qty: 4, unit: "pcs" }, { name: "Lemon", qty: 1, unit: "pcs" }, { name: "Olive Oil", qty: 20, unit: "ml" }], instructions: "Roast potatoes, add salmon for the last 15 min with lemon & oil." },
+    { name: "Beef & Rice Bowl", mealType: "Dinner", servings: 2, custom: false, ingredients: [{ name: "Ground Beef", qty: 300, unit: "g" }, { name: "Rice", qty: 200, unit: "g" }, { name: "Onions", qty: 1, unit: "pcs" }, { name: "Soy Sauce", qty: 20, unit: "ml" }], instructions: "Brown beef with onion, season with soy sauce, serve over rice." },
+    { name: "Chicken & Veg Roast", mealType: "Dinner", servings: 2, custom: false, ingredients: [{ name: "Chicken Breast", qty: 400, unit: "g" }, { name: "Carrots", qty: 3, unit: "pcs" }, { name: "Potatoes", qty: 3, unit: "pcs" }, { name: "Olive Oil", qty: 20, unit: "ml" }, { name: "Garlic", qty: 3, unit: "pcs" }], instructions: "Toss everything in oil & garlic, roast until golden." },
+    { name: "Cheese & Crackers", mealType: "Snack", servings: 1, custom: false, ingredients: [{ name: "Cheddar Cheese", qty: 40, unit: "g" }, { name: "Parmesan", qty: 20, unit: "g" }], instructions: "Slice and plate." },
+    { name: "Fruit & Yogurt Snack", mealType: "Snack", servings: 1, custom: false, ingredients: [{ name: "Yogurt", qty: 100, unit: "g" }, { name: "Lemon", qty: 0.25, unit: "pcs" }], instructions: "Mix and serve chilled." },
+    { name: "French Toast", mealType: "Breakfast", servings: 2, custom: true, ingredients: [{ name: "Bread", qty: 4, unit: "pcs" }, { name: "Eggs", qty: 2, unit: "pcs" }, { name: "Milk", qty: 0.1, unit: "l" }, { name: "Sugar", qty: 10, unit: "g" }], instructions: "Whisk eggs, milk & sugar. Dip bread, pan-fry both sides until golden." },
+    { name: "Carbonara Spaghetti", mealType: "Dinner", servings: 2, custom: true, ingredients: [{ name: "Pasta", qty: 200, unit: "g" }, { name: "Eggs", qty: 2, unit: "pcs" }, { name: "Bacon", qty: 100, unit: "g" }, { name: "Parmesan", qty: 50, unit: "g" }, { name: "Black Pepper", qty: 2, unit: "g" }], instructions: "Cook pasta, fry bacon. Off heat, toss hot pasta with eggs & parmesan, add bacon & pepper." }
+  ];
+
+  let state = { storage: [], recipes: [], mealPlan: {}, shoppingList: [], budget: [] };
+  let activeTab = "storage";
+  let uid = () => Math.random().toString(36).slice(2, 10);
+
+  async function loadState() {
+    try {
+      if (window.storage) {
+        const r = await window.storage.get("sf_state", false);
+        if (r && r.value) {
+          const parsed = JSON.parse(r.value);
+          state = Object.assign({ storage: [], recipes: [], mealPlan: {}, shoppingList: [], budget: [] }, parsed);
+        }
+      } else if (window.localStorage) {
+        const raw = localStorage.getItem("sf_state");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = Object.assign({ storage: [], recipes: [], mealPlan: {}, shoppingList: [], budget: [] }, parsed);
+        }
+      }
+    } catch (e) { /* first run — nothing saved yet */ }
+    if (!state.recipes || state.recipes.length === 0) {
+      state.recipes = DEFAULT_RECIPES.map(r => Object.assign({ id: uid() }, r));
+    }
+    if (!state.budget || state.budget.length === 0) {
+      state.budget = CATEGORIES.map(c => ({ category: c, budgeted: DEFAULT_BUDGET[c] || 10 }));
+    }
+    render();
+  }
+
+  async function saveState() {
+    try {
+      if (window.storage) {
+        await window.storage.set("sf_state", JSON.stringify(state), false);
+      } else if (window.localStorage) {
+        localStorage.setItem("sf_state", JSON.stringify(state));
+      }
+    } catch (e) { console.error("Save failed", e); }
+  }
+
+  function getStorageItem(name) {
+    if (!name) return null;
+    const n = name.trim().toLowerCase();
+    return state.storage.find(i => i.name.trim().toLowerCase() === n) || null;
+  }
+  function getStorageQty(name) {
+    const item = getStorageItem(name);
+    return item ? Number(item.qty) || 0 : 0;
+  }
+  function daysLeft(dateStr) {
+    if (!dateStr) return null;
+    const today = new Date(); today.setHours(0,0,0,0);
+    const d = new Date(dateStr);
+    return Math.round((d - today) / 86400000);
+  }
+  function storageStatus(item) {
+    if (Number(item.qty) <= 0) return "out";
+    const dl = daysLeft(item.useByDate);
+    if (dl === null) return "fresh";
+    if (dl < 0) return "expired";
+    if (dl <= 3) return "soon";
+    return "fresh";
+  }
+  function statusLabel(s) { return { fresh: "Fresh", soon: "Expiring Soon", expired: "Expired", out: "Out of Stock" }[s]; }
+
+  function checkRecipe(recipe) {
+    const missing = [];
+    recipe.ingredients.forEach(ing => {
+      const have = getStorageQty(ing.name);
+      if (have < ing.qty) missing.push({ name: ing.name, need: ing.qty, have, unit: ing.unit });
+    });
+    return { ready: missing.length === 0, missing };
+  }
+
+  function getRecipe(id) { return state.recipes.find(r => r.id === id); }
+
+  function planKey(day, slot) { return day + "|" + slot; }
+
+  // Aggregate everything the full week's plan calls for, vs. what's in Storage —
+  // works even for ingredients that were never added to Storage at all.
+  function weeklyShoppingNeeds() {
+    const needs = {}; // name(lower) -> {name, unit, need}
+    DAYS.forEach(day => SLOTS.forEach(slot => {
+      const entry = state.mealPlan[planKey(day, slot)];
+      if (!entry || !entry.recipeId) return;
+      const recipe = getRecipe(entry.recipeId);
+      if (!recipe) return;
+      recipe.ingredients.forEach(ing => {
+        const key = ing.name.trim().toLowerCase();
+        if (!needs[key]) needs[key] = { name: ing.name, unit: ing.unit, need: 0 };
+        needs[key].need += Number(ing.qty) || 0;
+      });
+    }));
+    return Object.values(needs).map(n => {
+      const have = getStorageQty(n.name);
+      const existing = getStorageItem(n.name);
+      return Object.assign({}, n, { have, buy: Math.max(0, n.need - have), category: existing ? existing.category : "Other" });
+    }).sort((a, b) => b.buy - a.buy);
+  }
+
+  function markPurchased(name, qty, unit, category) {
+    let item = getStorageItem(name);
+    if (item) {
+      item.qty = (Number(item.qty) || 0) + Number(qty);
+    } else {
+      state.storage.push({ id: uid(), name: name, category: category || "Other", location: "Pantry", unit: unit || "pcs", qty: Number(qty), useByDate: "", reorderLevel: 2 });
+    }
+  }
+
+  function categorySpend(cat) {
+    return state.shoppingList.filter(i => i.category === cat && i.purchased).reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+  }
+
+  // ---------------- Rendering ----------------
+  const ICONS = {
+    recipes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    planner: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+    storage: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 11h14M9 6v0M9 15v0"/></svg>',
+    shopping: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.6 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>',
+    stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>'
+  };
+
+  const TABS = [
+    { id: "recipes", label: "Recipes", icon: ICONS.recipes },
+    { id: "planner", label: "Planner", icon: ICONS.planner },
+    { id: "storage", label: "Storage", icon: ICONS.storage, center: true },
+    { id: "shopping", label: "Shopping", icon: ICONS.shopping },
+    { id: "stats", label: "Stats", icon: ICONS.stats }
+  ];
+
+  function render() {
+    try {
+      renderInner();
+    } catch (err) {
+      console.error(err);
+      showGlobalError("Render error: " + err.message);
+    }
+  }
+
+  function renderInner() {
+    const nav = document.getElementById("sf-bottomnav");
+    nav.innerHTML = TABS.map(t => `
+      <button class="sf-navbtn ${t.center ? "center" : ""} ${activeTab === t.id ? "active" : ""}" data-tab="${t.id}">
+        ${t.center ? `<div class="sf-fab">${t.icon}</div>` : t.icon}
+        <span>${t.label}</span>
+      </button>`).join("");
+    nav.querySelectorAll(".sf-navbtn").forEach(btn => {
+      btn.addEventListener("click", () => { activeTab = btn.dataset.tab; render(); });
+    });
+
+    document.getElementById("sf-screen-title").textContent = TABS.find(t => t.id === activeTab).label === "Planner" ? "Meal Planner"
+      : TABS.find(t => t.id === activeTab).label === "Shopping" ? "Shopping List"
+      : TABS.find(t => t.id === activeTab).label === "Stats" ? "Statistics"
+      : TABS.find(t => t.id === activeTab).label;
+
+    const main = document.getElementById("sf-main");
+    if (activeTab === "storage") main.innerHTML = renderStorage();
+    else if (activeTab === "recipes") main.innerHTML = renderRecipes();
+    else if (activeTab === "planner") main.innerHTML = renderPlanner();
+    else if (activeTab === "shopping") main.innerHTML = renderShopping();
+    else if (activeTab === "stats") main.innerHTML = renderStatistics();
+
+    attachHandlers();
+  }
+
+  function esc(s) { return (s || "").toString().replace(/</g, "&lt;"); }
+
+  function renderStorage() {
+    const rows = state.storage.map(item => {
+      const status = storageStatus(item);
+      const dl = daysLeft(item.useByDate);
+      const low = Number(item.qty) <= Number(item.reorderLevel || 0);
+      return `<tr>
+        <td>${esc(item.name)}</td>
+        <td>${esc(item.category)}</td>
+        <td>${esc(item.location)}</td>
+        <td>${item.qty} ${esc(item.unit)}</td>
+        <td>${item.useByDate ? esc(item.useByDate) : "—"}</td>
+        <td><span class="sf-badge ${status}">${statusLabel(status)}</span></td>
+        <td>${low ? '<span class="sf-badge low">Low</span>' : ""}</td>
+        <td><button class="sf-btn danger" data-del-storage="${item.id}">Remove</button></td>
+      </tr>`;
+    }).join("");
+
+    return `
+      <div class="sf-toolbar">
+        <div>
+          <div class="sf-section-title">🧊 Storage</div>
+          <div class="sf-section-sub" style="margin-bottom:0">Everything in your fridge, freezer & pantry. Add an item — even at 0 quantity — so recipes can recognize it.</div>
+        </div>
+      </div>
+      <div class="sf-card">
+        <div class="sf-form-row">
+          <input id="storage-name" placeholder="Item name (e.g. Broccoli)" style="flex:2; min-width:160px">
+          <select id="storage-category">${CATEGORIES.map(c => `<option>${c}</option>`).join("")}</select>
+          <select id="storage-location">${LOCATIONS.map(c => `<option>${c}</option>`).join("")}</select>
+          <input id="storage-qty" type="number" step="any" placeholder="Qty" style="width:80px">
+          <select id="storage-unit">${UNITS.map(c => `<option>${c}</option>`).join("")}</select>
+          <input id="storage-usebydate" type="date" style="width:150px">
+          <input id="storage-reorder" type="number" step="any" placeholder="Reorder at" value="2" style="width:100px">
+          <button class="sf-btn" type="button" id="storage-add-btn">Add to Storage</button>
+        </div>
+        <div class="sf-form-error" id="storage-form-error" style="display:none;"></div>
+      </div>
+      ${state.storage.length === 0 ? `<div class="sf-empty"><strong>Your Storage is empty</strong>Add the first item above — even things you're out of, at quantity 0, so recipes still recognize the name.</div>` : `
+      <div class="sf-scroll-hint">← swipe to see all columns →</div>
+      <div class="sf-card sf-table-wrap">
+        <table class="sf-storage-table">
+          <tr><th>Item</th><th>Category</th><th>Location</th><th>Qty</th><th>Use-By</th><th>Status</th><th>Low?</th><th></th></tr>
+          ${rows}
+        </table>
+      </div>`}
+    `;
+  }
+
+  function renderRecipes() {
+    const cards = state.recipes.map(recipe => {
+      const check = checkRecipe(recipe);
+      const missingMap = {};
+      check.missing.forEach(m => missingMap[m.name.toLowerCase()] = m);
+      const ingHtml = recipe.ingredients.map(ing => {
+        const m = missingMap[ing.name.toLowerCase()];
+        return m
+          ? `<span class="missing-ing">${esc(ing.name)} ${ing.qty}${esc(ing.unit)} (have ${m.have}${esc(ing.unit)})</span>`
+          : `<span>${esc(ing.name)} ${ing.qty}${esc(ing.unit)}</span>`;
+      }).join(", ");
+      return `<div class="sf-recipe-card">
+        <div class="sf-recipe-head">
+          <div>
+            <div class="sf-recipe-name">${esc(recipe.name)}</div>
+            <div class="sf-recipe-meta">${esc(recipe.mealType)} · serves ${recipe.servings} ${recipe.custom ? "· your recipe" : "· built-in"}</div>
+          </div>
+          <span class="sf-badge ${check.ready ? "ready" : "missing"}">${check.ready ? "✅ Ready" : "❌ Missing"}</span>
+        </div>
+        <div class="sf-ingredient-list">${ingHtml}</div>
+        ${recipe.instructions ? `<div class="sf-recipe-meta" style="margin-top:8px;">${esc(recipe.instructions)}</div>` : ""}
+        ${recipe.custom ? `<div style="margin-top:8px;"><button class="sf-btn danger" data-del-recipe="${recipe.id}">Delete recipe</button></div>` : ""}
+      </div>`;
+    }).join("");
+
+    return `
+      <div class="sf-section-title">📖 Recipes</div>
+      <div class="sf-section-sub">Built-in recipes plus your own. Each one checks live against your Storage.</div>
+      <div class="sf-card">
+        <div style="font-weight:700; color:var(--forest); margin-bottom:10px; font-family:-apple-system,sans-serif; font-size:13.5px;">Add your own recipe</div>
+        <div id="recipe-form">
+          <div class="sf-form-row">
+            <input id="recipe-name" placeholder="Recipe name" style="flex:2; min-width:160px">
+            <select id="recipe-mealtype">${SLOTS.map(s => `<option>${s}</option>`).join("")}</select>
+            <input id="recipe-servings" type="number" value="2" min="1" style="width:80px">
+          </div>
+          <div id="ingredient-rows">
+            ${[0,1,2,3].map(() => `<div class="sf-form-row ingredient-row">
+              <input class="ing-name" placeholder="Ingredient name" style="flex:2; min-width:140px">
+              <input class="ing-qty" type="number" step="any" placeholder="Qty" style="width:80px">
+              <select class="ing-unit">${UNITS.map(c => `<option>${c}</option>`).join("")}</select>
+            </div>`).join("")}
+          </div>
+          <button type="button" id="add-ingredient-btn" class="sf-btn secondary small" style="margin-bottom:12px;">+ Add Ingredient</button>
+          <div class="sf-recipe-meta" id="ingredient-limit-note" style="display:none; margin:-6px 0 12px;">You've reached the 10-ingredient limit for a single recipe.</div>
+          <div class="sf-form-row">
+            <textarea id="recipe-instructions" placeholder="Instructions (optional)" style="flex:1; min-width:240px; min-height:44px;"></textarea>
+          </div>
+          <button class="sf-btn" type="button" id="recipe-add-btn">Add Recipe</button>
+        </div>
+        <div class="sf-form-error" id="recipe-form-error" style="display:none;"></div>
+      </div>
+      ${cards}
+    `;
+  }
+
+  let plannerDay = "Monday";
+
+  function renderPlanner() {
+    // Count how many slots are filled per day, so the day-picker itself is a mini overview
+    const dayCounts = {};
+    DAYS.forEach(d => { dayCounts[d] = SLOTS.filter(s => state.mealPlan[planKey(d, s)] && state.mealPlan[planKey(d, s)].recipeId).length; });
+
+    const dayPicker = `<div class="sf-day-picker">
+      ${DAYS.map(d => `<button class="sf-day-btn ${d === plannerDay ? "active" : ""}" data-day="${d}">
+        <span>${d.slice(0,3)}</span>
+        ${dayCounts[d] > 0 ? `<i>${dayCounts[d]}</i>` : ""}
+      </button>`).join("")}
+    </div>`;
+
+    const slotCards = SLOTS.map(slot => {
+      const key = planKey(plannerDay, slot);
+      const entry = state.mealPlan[key] || { recipeId: "", cooked: false };
+      const recipe = entry.recipeId ? getRecipe(entry.recipeId) : null;
+      const check = recipe ? checkRecipe(recipe) : null;
+      const cardClass = recipe ? (check.ready ? "ready" : "missing") : "";
+      return `<div class="sf-slot-card ${cardClass}">
+        <div class="sf-slot-name">${slot}</div>
+        <select class="plan-select" data-day="${plannerDay}" data-slot="${slot}">
+          <option value="">— choose a recipe —</option>
+          ${state.recipes.map(r => `<option value="${r.id}" ${entry.recipeId === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}
+        </select>
+        ${recipe ? `<div class="sf-slot-footer">
+          <span class="sf-plan-status ${check.ready ? "ready" : "missing"}">${check.ready ? "✅ Ready to cook" : "❌ Missing something"}</span>
+          <label class="sf-cooked-toggle"><input type="checkbox" class="plan-cooked" data-day="${plannerDay}" data-slot="${slot}" ${entry.cooked ? "checked" : ""}> Cooked</label>
+        </div>` : ""}
+        ${recipe && !check.ready ? `<div class="sf-recipe-meta" style="margin-top:6px;">${check.missing.map(m => `${esc(m.name)} (need ${m.need}${esc(m.unit)}, have ${m.have}${esc(m.unit)})`).join(", ")}</div>` : ""}
+      </div>`;
+    }).join("");
+
+    return `
+      <div class="sf-section-title">📅 Weekly Meal Planner</div>
+      <div class="sf-section-sub">Pick a recipe for each slot. Mark "Cooked" once you've actually made it — that's when ingredients are subtracted from Storage.</div>
+      ${dayPicker}
+      ${slotCards}
+      <div class="sf-note">Tip: you don't need to mark something "Cooked" for it to count toward your Shopping List — everything you've <em>planned</em> for the week is already factored in.</div>
+    `;
+  }
+
+  function renderShopping() {
+    const needs = weeklyShoppingNeeds();
+    const missingNeeds = needs.filter(n => n.buy > 0);
+
+    const autoRows = missingNeeds.map(n => `
+      <div class="sf-needcard">
+        <div class="sf-needcard-top">
+          <strong>${esc(n.name)}</strong>
+          <span class="sf-needcard-ref">need ${n.buy}${esc(n.unit)} more</span>
+        </div>
+        <div class="sf-needcard-meta">Plan calls for ${n.need}${esc(n.unit)} total, you have ${n.have}${esc(n.unit)}.</div>
+        <button class="sf-btn small secondary" style="margin-top:8px;" data-quick-add="${esc(n.name)}" data-qty="${n.buy}" data-unit="${esc(n.unit)}" data-category="${esc(n.category)}">+ Add to list</button>
+      </div>`).join("");
+
+    const manualRows = state.shoppingList.map(item => `
+      <div class="sf-shopcard ${item.purchased ? "bought" : ""}">
+        <div class="sf-shopcard-top">
+          <div>
+            <div class="sf-shopcard-name">${esc(item.name)}</div>
+            <div class="sf-shopcard-meta">${esc(item.category)}${item.neededQty != null ? ` · plan needs ${item.neededQty}${esc(item.unit)}` : ""}</div>
+          </div>
+          <button class="sf-btn danger" data-del-shop="${item.id}">✕</button>
+        </div>
+        <div class="sf-shopcard-bottom">
+          <label class="sf-body-font">Bought
+            <input type="number" step="any" min="0" class="shop-qty-edit" data-id="${item.id}" value="${item.qty}" title="How much did you actually buy?" ${item.purchased ? "disabled" : ""}>
+            ${esc(item.unit)}
+          </label>
+          <label class="sf-body-font">Price
+            <input type="number" step="any" min="0" class="shop-price-edit" data-id="${item.id}" value="${Number(item.price || 0)}" title="Edit price — handy if there's a sale">
+            €
+          </label>
+          <div class="sf-shopcard-total">= ${(Number(item.price || 0) * Number(item.qty || 0)).toFixed(2)} €</div>
+          <label class="sf-body-font sf-shopcard-bought"><input type="checkbox" class="shop-purchased" data-id="${item.id}" ${item.purchased ? "checked" : ""}> Bought</label>
+        </div>
+      </div>`).join("");
+
+    const totalSpend = state.shoppingList.filter(i => i.purchased).reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0);
+
+    return `
+      <div class="sf-section-title">📋 What Your Planned Meals Are Missing</div>
+      <div class="sf-section-sub">Straight from the Weekly Meal Planner — accurate the moment you pick a recipe, even before that ingredient exists anywhere in Storage.</div>
+      <div class="sf-card">
+        ${missingNeeds.length === 0
+          ? `<div class="sf-empty">${state.recipes.length && Object.keys(state.mealPlan).length === 0 ? "Plan some meals in the Weekly Meal Planner and this fills in automatically." : "Nothing missing right now — your plan is fully covered by Storage. 🎉"}</div>`
+          : autoRows}
+      </div>
+
+      <div class="sf-section-title" style="margin-top:26px;">🛍️ Your Shopping List</div>
+      <div class="sf-section-sub">Add anything else you need — or use the "+ Add to list" buttons above. Prices are editable any time, so you can update them if something's on sale.</div>
+      <div class="sf-card">
+        <div class="sf-form-row">
+          <input id="shop-name" placeholder="Item name" style="flex:2; min-width:140px">
+          <select id="shop-category">${CATEGORIES.map(c => `<option>${c}</option>`).join("")}</select>
+          <input id="shop-qty" type="number" step="any" value="1" style="width:70px">
+          <select id="shop-unit">${UNITS.map(c => `<option>${c}</option>`).join("")}</select>
+          <input id="shop-price" type="number" step="any" placeholder="Price €" style="width:100px">
+          <button class="sf-btn" type="button" id="shop-add-btn">Add</button>
+        </div>
+        <div class="sf-form-error" id="shop-form-error" style="display:none;"></div>
+      </div>
+      ${state.shoppingList.length === 0 ? "" : `
+      ${manualRows}
+      <div class="sf-note sf-body-font">Total spent so far: <strong>${totalSpend.toFixed(2)} €</strong>. Marking an item "Bought" adds it straight into your Storage.</div>`}
+    `;
+  }
+
+  function renderStatistics() {
+    const expiringSoon = state.storage.filter(i => storageStatus(i) === "soon").length;
+    const expired = state.storage.filter(i => storageStatus(i) === "expired").length;
+    const lowStock = state.storage.filter(i => Number(i.qty) <= Number(i.reorderLevel || 0)).length;
+    const plannedMeals = Object.values(state.mealPlan).filter(e => e && e.recipeId).length;
+    const cookedMeals = Object.values(state.mealPlan).filter(e => e && e.recipeId && e.cooked).length;
+
+    const statCards = [
+      { label: "Expiring Soon", value: expiringSoon, color: "var(--ochre)" },
+      { label: "Expired", value: expired, color: "var(--rust)" },
+      { label: "Low Stock", value: lowStock, color: "var(--terracotta)" },
+      { label: "Meals Planned", value: plannedMeals, color: "var(--forest)" },
+      { label: "Meals Cooked", value: cookedMeals, color: "var(--sage)" }
+    ];
+    const statsGrid = `<div style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:18px;">
+      ${statCards.map(s => `<div class="sf-card" style="text-align:center; margin-bottom:0;">
+        <div style="font-size:26px; font-weight:bold; color:${s.color}; font-family:-apple-system,sans-serif;">${s.value}</div>
+        <div style="font-size:11px; color:var(--brown); font-family:-apple-system,sans-serif; text-transform:uppercase; letter-spacing:0.4px;">${s.label}</div>
+      </div>`).join("")}
+    </div>`;
+
+    const rows = state.budget.map(b => {
+      const spent = categorySpend(b.category);
+      const pct = b.budgeted > 0 ? Math.min(100, Math.round((spent / b.budgeted) * 100)) : 0;
+      const over = spent > b.budgeted;
+      return `<div class="sf-shop-item" style="display:block; padding:12px 0;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>${esc(b.category)}</strong>
+          <span>${spent.toFixed(2)} € / <input class="budget-input" data-cat="${esc(b.category)}" type="number" step="any" value="${b.budgeted}" style="width:60px; padding:3px 6px;"> €</span>
+        </div>
+        <div class="sf-progress-bar"><div class="sf-progress-fill ${over ? "over" : ""}" style="width:${pct}%"></div></div>
+      </div>`;
+    }).join("");
+    const totalBudget = state.budget.reduce((s, b) => s + Number(b.budgeted), 0);
+    const totalSpent = state.budget.reduce((s, b) => s + categorySpend(b.category), 0);
+
+    return `
+      <div class="sf-section-title">📊 This Week At A Glance</div>
+      <div class="sf-section-sub">A quick pulse on your kitchen.</div>
+      ${statsGrid}
+      <div class="sf-section-title" style="font-size:16px;">💶 Budget</div>
+      <div class="sf-section-sub">Set what you'd like to spend per category. Actual spend pulls from items marked "Bought" on your Shopping List.</div>
+      <div class="sf-card">
+        ${rows}
+      </div>
+      <div class="sf-note sf-body-font">Total: <strong>${totalSpent.toFixed(2)} €</strong> spent of <strong>${totalBudget.toFixed(2)} €</strong> budgeted this month.</div>
+    `;
+  }
+
+  function attachHandlers() {
+    const storageAddBtn = document.getElementById("storage-add-btn");
+    if (storageAddBtn) storageAddBtn.addEventListener("click", () => {
+      try {
+        const errorBox = document.getElementById("storage-form-error");
+        const name = (document.getElementById("storage-name").value || "").trim();
+        const qtyRaw = document.getElementById("storage-qty").value;
+        if (!name) { errorBox.textContent = "Please enter an item name."; errorBox.style.display = "block"; return; }
+        if (qtyRaw === "" || isNaN(Number(qtyRaw))) { errorBox.textContent = "Please enter a quantity (0 is fine if you're out)."; errorBox.style.display = "block"; return; }
+        errorBox.style.display = "none";
+        state.storage.push({
+          id: uid(),
+          name: name,
+          category: document.getElementById("storage-category").value,
+          location: document.getElementById("storage-location").value,
+          qty: Number(qtyRaw),
+          unit: document.getElementById("storage-unit").value,
+          useByDate: document.getElementById("storage-usebydate").value || "",
+          reorderLevel: Number(document.getElementById("storage-reorder").value) || 2
+        });
+        saveState(); render();
+      } catch (err) {
+        console.error(err);
+        showGlobalError("Couldn't add item: " + err.message);
+      }
+    });
+    document.querySelectorAll("[data-del-storage]").forEach(btn => btn.addEventListener("click", () => {
+      state.storage = state.storage.filter(i => i.id !== btn.dataset.delStorage);
+      saveState(); render();
+    }));
+
+    const MAX_INGREDIENTS = 10;
+    const addIngredientBtn = document.getElementById("add-ingredient-btn");
+    if (addIngredientBtn) addIngredientBtn.addEventListener("click", () => {
+      const container = document.getElementById("ingredient-rows");
+      const currentCount = container.querySelectorAll(".ingredient-row").length;
+      if (currentCount >= MAX_INGREDIENTS) return;
+      container.insertAdjacentHTML("beforeend", `<div class="sf-form-row ingredient-row">
+        <input class="ing-name" placeholder="Ingredient name" style="flex:2; min-width:140px">
+        <input class="ing-qty" type="number" step="any" placeholder="Qty" style="width:80px">
+        <select class="ing-unit">${UNITS.map(c => `<option>${c}</option>`).join("")}</select>
+      </div>`);
+      const newCount = container.querySelectorAll(".ingredient-row").length;
+      if (newCount >= MAX_INGREDIENTS) {
+        addIngredientBtn.style.display = "none";
+        document.getElementById("ingredient-limit-note").style.display = "block";
+      }
+    });
+
+    const recipeAddBtn = document.getElementById("recipe-add-btn");
+    if (recipeAddBtn) recipeAddBtn.addEventListener("click", () => {
+      try {
+        const errorBox = document.getElementById("recipe-form-error");
+        const recipeFormEl = document.getElementById("recipe-form");
+        const name = (document.getElementById("recipe-name").value || "").trim();
+        const names = recipeFormEl.querySelectorAll(".ing-name");
+        const qtys = recipeFormEl.querySelectorAll(".ing-qty");
+        const units = recipeFormEl.querySelectorAll(".ing-unit");
+        const ingredients = [];
+        names.forEach((el, i) => {
+          if (el.value.trim()) ingredients.push({ name: el.value.trim(), qty: Number(qtys[i].value) || 0, unit: units[i].value });
+        });
+        if (!name) { errorBox.textContent = "Please enter a recipe name."; errorBox.style.display = "block"; return; }
+        if (ingredients.length === 0) { errorBox.textContent = "Add at least one ingredient."; errorBox.style.display = "block"; return; }
+        errorBox.style.display = "none";
+        state.recipes.push({
+          id: uid(), name: name,
+          mealType: document.getElementById("recipe-mealtype").value,
+          servings: Number(document.getElementById("recipe-servings").value) || 1,
+          custom: true, ingredients,
+          instructions: document.getElementById("recipe-instructions").value || ""
+        });
+        saveState(); render();
+      } catch (err) {
+        console.error(err);
+        showGlobalError("Couldn't add recipe: " + err.message);
+      }
+    });
+    document.querySelectorAll("[data-del-recipe]").forEach(btn => btn.addEventListener("click", () => {
+      state.recipes = state.recipes.filter(r => r.id !== btn.dataset.delRecipe);
+      saveState(); render();
+    }));
+
+    document.querySelectorAll(".sf-day-btn").forEach(btn => btn.addEventListener("click", () => {
+      plannerDay = btn.dataset.day;
+      render();
+    }));
+    document.querySelectorAll(".plan-select").forEach(sel => sel.addEventListener("change", () => {
+      const key = planKey(sel.dataset.day, sel.dataset.slot);
+      if (!sel.value) { delete state.mealPlan[key]; }
+      else { state.mealPlan[key] = Object.assign({ cooked: false }, state.mealPlan[key], { recipeId: sel.value }); }
+      saveState(); render();
+    }));
+    document.querySelectorAll(".plan-cooked").forEach(cb => cb.addEventListener("change", () => {
+      const key = planKey(cb.dataset.day, cb.dataset.slot);
+      const entry = state.mealPlan[key];
+      if (!entry) return;
+      const wasCooked = entry.cooked;
+      entry.cooked = cb.checked;
+      if (cb.checked && !wasCooked) {
+        const recipe = getRecipe(entry.recipeId);
+        if (recipe) recipe.ingredients.forEach(ing => {
+          const item = getStorageItem(ing.name);
+          if (item) item.qty = Math.max(0, (Number(item.qty) || 0) - Number(ing.qty));
+        });
+      } else if (!cb.checked && wasCooked) {
+        const recipe = getRecipe(entry.recipeId);
+        if (recipe) recipe.ingredients.forEach(ing => {
+          const item = getStorageItem(ing.name);
+          if (item) item.qty = (Number(item.qty) || 0) + Number(ing.qty);
+        });
+      }
+      saveState(); render();
+    }));
+
+    const shopAddBtn = document.getElementById("shop-add-btn");
+    if (shopAddBtn) shopAddBtn.addEventListener("click", () => {
+      try {
+        const errorBox = document.getElementById("shop-form-error");
+        const name = (document.getElementById("shop-name").value || "").trim();
+        if (!name) { errorBox.textContent = "Please enter an item name."; errorBox.style.display = "block"; return; }
+        errorBox.style.display = "none";
+        state.shoppingList.push({
+          id: uid(), name: name,
+          category: document.getElementById("shop-category").value,
+          qty: Number(document.getElementById("shop-qty").value) || 1,
+          unit: document.getElementById("shop-unit").value,
+          price: Number(document.getElementById("shop-price").value) || 0,
+          purchased: false
+        });
+        saveState(); render();
+      } catch (err) {
+        console.error(err);
+        showGlobalError("Couldn't add item: " + err.message);
+      }
+    });
+    document.querySelectorAll("[data-quick-add]").forEach(btn => btn.addEventListener("click", () => {
+      state.shoppingList.push({ id: uid(), name: btn.dataset.quickAdd, category: btn.dataset.category || "Other", qty: Number(btn.dataset.qty) || 1, neededQty: Number(btn.dataset.qty) || 1, unit: btn.dataset.unit || "pcs", price: 0, purchased: false });
+      saveState(); render();
+    }));
+    document.querySelectorAll(".shop-qty-edit").forEach(inp => inp.addEventListener("change", () => {
+      const item = state.shoppingList.find(i => i.id === inp.dataset.id);
+      if (!item) return;
+      item.qty = Number(inp.value) || 0;
+      saveState(); render();
+    }));
+    document.querySelectorAll(".shop-price-edit").forEach(inp => inp.addEventListener("change", () => {
+      const item = state.shoppingList.find(i => i.id === inp.dataset.id);
+      if (!item) return;
+      item.price = Number(inp.value) || 0;
+      saveState(); render();
+    }));
+    document.querySelectorAll(".shop-purchased").forEach(cb => cb.addEventListener("change", () => {
+      const item = state.shoppingList.find(i => i.id === cb.dataset.id);
+      if (!item) return;
+      const wasPurchased = item.purchased;
+      item.purchased = cb.checked;
+      if (cb.checked && !wasPurchased) markPurchased(item.name, item.qty, item.unit, item.category);
+      saveState(); render();
+    }));
+    document.querySelectorAll("[data-del-shop]").forEach(btn => btn.addEventListener("click", () => {
+      state.shoppingList = state.shoppingList.filter(i => i.id !== btn.dataset.delShop);
+      saveState(); render();
+    }));
+
+    document.querySelectorAll(".budget-input").forEach(inp => inp.addEventListener("change", () => {
+      const b = state.budget.find(x => x.category === inp.dataset.cat);
+      if (b) b.budgeted = Number(inp.value) || 0;
+      saveState(); render();
+    }));
+  }
+
+  loadState();
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
